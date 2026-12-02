@@ -14,7 +14,19 @@ const editingKey = ref('')
 const editingText = ref('')
 const submittingTodoLanes = new Set<string>()
 
-function startEdit(key: string, text: string) { editingKey.value = key; editingText.value = text; void nextTick(() => document.querySelector<HTMLInputElement>('.inline-editor')?.focus()) }
+function resizeTodoEditor(editor: HTMLTextAreaElement) {
+  editor.style.height = 'auto'
+  editor.style.height = `${editor.scrollHeight + editor.offsetHeight - editor.clientHeight}px`
+}
+function startEdit(key: string, text: string) {
+  editingKey.value = key
+  editingText.value = text
+  void nextTick(() => {
+    const editor = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.inline-editor')
+    if (editor instanceof HTMLTextAreaElement) resizeTodoEditor(editor)
+    editor?.focus()
+  })
+}
 function cancelEdit() { editingKey.value = ''; editingText.value = '' }
 async function finishEdit(save: (value: string) => Promise<void>) { const value = editingText.value.trim(); cancelEdit(); if (value) await save(value) }
 function handleEnter(event: KeyboardEvent, action: () => void | Promise<void>) {
@@ -247,7 +259,7 @@ function requestDelete() {
         </header>
         <VueDraggable v-model="lane.todos" class="todo-list" :class="{ 'todo-list--empty': lane.todos.length === 0 }" :group="{ name: 'todos', pull: true, put: ['todos'] }" item-key="id" :animation="180" filter=".inline-editor" :prevent-on-filter="false" ghost-class="todo-ghost" @end="onDragEnd">
           <div v-for="todo in lane.todos" :key="todo.id" class="todo-row" @contextmenu="openContextMenu($event, 'todo', lane, todo)">
-            <input v-if="editingKey === `todo-${todo.id}`" v-model="editingText" class="inline-editor todo-editor" @blur="finishEdit((value) => store.renameTodo(todo, value))" @keydown.enter="handleEnter($event, () => finishEdit((value) => store.renameTodo(todo, value)))" @keydown.esc.prevent="cancelEdit" />
+            <textarea v-if="editingKey === `todo-${todo.id}`" v-model="editingText" class="inline-editor todo-editor" rows="1" aria-label="编辑 Todo，Shift+Enter 换行" @input="resizeTodoEditor($event.target as HTMLTextAreaElement)" @blur="finishEdit((value) => store.renameTodo(todo, value))" @keydown.enter.exact="handleEnter($event, () => finishEdit((value) => store.renameTodo(todo, value)))" @keydown.esc.prevent="cancelEdit" />
             <span v-else class="todo-text" @dblclick="startEdit(`todo-${todo.id}`, todo.text)">{{ todo.text }}</span>
           </div>
         </VueDraggable>
@@ -316,7 +328,7 @@ function requestDelete() {
 .todo-list { display: flex; flex-direction: column; gap: 8px; padding: 12px 0 8px; }
 .todo-list--empty { padding: 12px 0 0; }
 .todo-row { display: flex; align-items: flex-start; gap: 8px; min-height: 48px; box-sizing: border-box; padding: 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--todo-bg); color: var(--todo-text); box-shadow: 0 1px 2px rgba(0, 0, 0, .025); font-size: 15px; line-height: 1.45; }
-.todo-text { flex: 1; cursor: default; word-break: break-word; color: var(--todo-text); }
+.todo-text { flex: 1; cursor: default; word-break: break-word; white-space: pre-wrap; color: var(--todo-text); }
 .lane-ghost, .todo-ghost { opacity: .7; background: transparent; border: 1px dashed var(--border); box-shadow: none; }
 .todo-form { margin: 0; }
 .todo-form :deep(.n-input) { width: 100%; height: 48px; box-sizing: border-box; background: var(--todo-bg); border: 1px solid var(--border); border-radius: 5px; }
@@ -328,7 +340,7 @@ function requestDelete() {
 .todo-form :deep(.n-input__placeholder) { color: var(--muted-text) !important; }
 .inline-editor { min-width: 0; max-width: 100%; cursor: text; border: 0; outline: 0; border-bottom: 1px solid var(--accent); background: transparent; color: var(--text); font: inherit; padding: 1px 0; }
 .lane-editor { width: 130px; font-size: 15px; font-weight: 650; }
-.todo-editor { flex: 1; font-size: 15px; }
+.todo-editor { flex: 1; box-sizing: border-box; overflow-y: hidden; resize: none; font-size: 15px; line-height: inherit; word-break: break-word; }
 .page-actions { align-self: flex-start; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .page-actions :deep(.n-button) { height: 32px; }
 .ctx-menu { position: fixed; z-index: 3000; min-width: 156px; box-sizing: border-box; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--box-bg); box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
